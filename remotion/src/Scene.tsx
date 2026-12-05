@@ -185,7 +185,7 @@ export const Scene: React.FC<{
             width: "100%",
             height: "100%",
             objectFit: "cover",
-            filter: "contrast(1.14) saturate(0.86) brightness(0.56)",
+            filter: "contrast(1.10) saturate(0.98) brightness(0.80)",
             transform: `scale(${driftScale * punchScale}) translateX(${translateX}px)`,
           }}
         />
@@ -200,7 +200,7 @@ export const Scene: React.FC<{
             height: "100%",
             objectFit: "cover",
             opacity: endFrameOpacity,
-            filter: "contrast(1.14) saturate(0.86) brightness(0.56)",
+            filter: "contrast(1.10) saturate(0.98) brightness(0.80)",
             transform: `scale(${driftScale})`,
           }}
         />
@@ -217,16 +217,17 @@ export const Scene: React.FC<{
             width: "100%",
             height: "100%",
             objectFit: "cover",
-            filter: "contrast(1.14) saturate(0.84) brightness(0.56)",
+            filter: "contrast(1.10) saturate(0.98) brightness(0.80)",
             transform: `scale(${punchScale})`,
           }}
         />
       )}
 
-      {/* L1C: Theme Color Wash, Vignette & Architectural Grid */}
+      {/* L1C: Gentle caption scrim — center image kept bright (was heavy full-frame wash + radial vignette) */}
       <AbsoluteFill
         style={{
-          background: `${theme.washGradient}, radial-gradient(circle at 50% 45%, transparent 32%, rgba(5, 8, 20, 0.76) 100%)`,
+          background:
+            "linear-gradient(to bottom, rgba(5, 8, 20, 0.66) 0%, rgba(5, 8, 20, 0) 24%, rgba(5, 8, 20, 0) 60%, rgba(5, 8, 20, 0.78) 100%)",
         }}
       />
       <AbsoluteFill
