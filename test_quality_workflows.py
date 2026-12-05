@@ -40,10 +40,12 @@ def test_role_division_ui():
     for sec_id in ("mode-create-section", "mode-batch-section", "mode-scorm-section", "mode-library-section"):
         assert f'id="{sec_id}"' in content, f"Missing Studio workspace section: {sec_id}"
 
-    # Check core Studio / Batch & Voice Lab / SCORM upload controls
-    assert 'id="topic-input"' in content or 'id="gen-btn"' in content, "Missing Create Studio controls"
-    assert 'id="voice-lab-prompt"' in content, "Missing Voice Lab prosody input"
-    assert 'id="scorm-direct-upload"' in content, "Missing SCORM direct external video upload input"
+    # Check core Studio / Batch & Voice Lab / SCORM upload controls (post-refactor ids:
+    # "simplify studio into 4 workspaces" rename topic-input->prompt-input, gen-btn->generate-btn,
+    # voice-lab-prompt->elevenlabs-prosody-controls, scorm-direct-upload->scorm-source-upload-btn).
+    assert 'id="prompt-input"' in content and 'id="generate-btn"' in content, "Missing Create Studio controls"
+    assert 'id="elevenlabs-prosody-controls"' in content or 'id="pitch-slider"' in content, "Missing Voice Lab prosody controls"
+    assert 'id="scorm-source-upload-btn"' in content and 'id="scorm-upload-file"' in content, "Missing SCORM direct external video upload input"
     print("  [PASS] All simplified Studio workspaces and module partials validated.")
 
 def test_external_video_scorm_builder():
