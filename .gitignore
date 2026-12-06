@@ -21,6 +21,7 @@ exports/
 .DS_Store
 .agents/
 graphify-out/
+.context/
 test_tmp/
 .pytest_cache/
 batch_production.db
