@@ -6,6 +6,7 @@ lightweight narration translation, and asset path resolution.
 import os
 import re
 import json
+import shutil
 import asyncio
 import threading
 import subprocess
@@ -247,6 +248,77 @@ def concat_audio_files(audio_paths: List[Path], output_path: Path) -> bool:
         return res.returncode == 0 and output_path.is_file() and output_path.stat().st_size > 100
     finally:
         list_file.unlink(missing_ok=True)
+
+
+def _measure_duration_seconds(audio_path: Path) -> float:
+    """Measures audio duration in seconds via ffmpeg's header parse.
+
+    Prefers ffprobe when present but falls back to parsing ``ffmpeg -i`` output
+    so duration measurement works even on machines without ffprobe.
+    """
+    p = Path(audio_path)
+    if not p.is_file() or p.stat().st_size == 0:
+        return 0.0
+    if shutil.which("ffprobe"):
+        try:
+            res = subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                 "-of", "default=noprint_wrappers=1:nokey=1", str(p)],
+                capture_output=True, text=True, timeout=10,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                return max(0.0, float(res.stdout.strip()))
+        except Exception:
+            pass
+    try:
+        res = subprocess.run(["ffmpeg", "-i", str(p), "-f", "null", "-"],
+                             capture_output=True, text=True, timeout=20)
+        m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", res.stderr or "")
+        if m:
+            h, mm, s = m.groups()
+            return max(0.0, int(h) * 3600 + int(mm) * 60 + float(s))
+    except Exception:
+        pass
+    return 0.0
+
+
+def pad_audio_to_duration(audio_path: Path, target_sec: float) -> bool:
+    """Pads the end of an audio file with silence to ``target_sec`` (never trims).
+
+    Removes trailing dead air when the concatenated master narration is shorter
+    than the composition's scene region. Guarded: no-ops when the track is
+    already at/over the target or when the duration can't be measured, so it
+    never makes an existing render worse. Returns True when padding was applied.
+    """
+    p = Path(audio_path)
+    if not p.is_file() or p.stat().st_size < 100 or target_sec <= 0:
+        return False
+    if shutil.which("ffmpeg") is None:
+        return False
+    actual = _measure_duration_seconds(p)
+    if actual <= 0 or target_sec - actual <= 0.05:
+        return False  # already long enough (or unmeasurable) — leave it untouched
+    tmp = p.with_name(f".pad_{p.name}")
+    pad_dur = round(target_sec - actual, 3)
+    try:
+        res = subprocess.run(
+            [
+                "ffmpeg", "-y", "-i", str(p),
+                "-af", f"apad=pad_dur={pad_dur}",
+                "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "44100",
+                str(tmp),
+            ],
+            capture_output=True,
+            timeout=60,
+        )
+        if res.returncode == 0 and tmp.is_file() and tmp.stat().st_size > 100:
+            tmp.replace(p)
+            return True
+        return False
+    except Exception:
+        return False
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def generate_voiceover_audio_sync(

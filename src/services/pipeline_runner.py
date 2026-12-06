@@ -14,6 +14,7 @@ from src.services.audio_service import (
     generate_voiceover_with_timings_sync,
     translate_narration_text,
     resolve_video_path,
+    pad_audio_to_duration,
 )
 from src.services.director_decisions import decide_scene_direction, resolve_theme_preset
 from src.services.render_qa import normalize_video_loudness, verify_rendered_video
@@ -120,10 +121,15 @@ def run_production_pipeline(
                     total_audio_dur = max(3.0, float(tts_res.get("duration_sec") or 4.0))
                     per_scene_dur = round((total_audio_dur / max(1, len(scenes))) + 0.15, 2)
                     all_words = tts_res.get("word_timings") or []
+                    # Split word_timings across scenes by cumulative time windows that
+                    # match each scene's actual playback duration, so captions stay
+                    # aligned when a scene is floored to the 2.5s minimum; the last
+                    # window absorbs any trailing words.
+                    cum_start = 0.0
                     for i, sc in enumerate(scenes):
                         sc["duration_seconds"] = max(2.5, per_scene_dur)
-                        win_start = i * per_scene_dur
-                        win_end = (i + 1) * per_scene_dur
+                        win_start = cum_start
+                        win_end = cum_start + sc["duration_seconds"]
                         sc_words = [
                             {
                                 "text": w["text"],
@@ -135,6 +141,7 @@ def run_production_pipeline(
                         ]
                         sc["word_timings"] = sc_words
                         sc["narration"] = " ".join(w["text"] for w in sc_words)
+                        cum_start = win_end
             else:
                 if not scene_has_narration and (topic or title):
                     scenes[0]["narration"] = topic or title
@@ -176,6 +183,13 @@ def run_production_pipeline(
                     job["audio_paths"] = [str(audio_file)]
                 if not narration_text:
                     burn_subtitles = False
+
+        # Pad the master narration to the composition's scene region so the
+        # per-scene timing padding (+0.35s/scene) doesn't leave trailing dead air
+        # before the end card. No-op when the track is already long enough.
+        if has_master_audio:
+            scene_region = sum(float(sc.get("duration_seconds", 4.0)) for sc in scenes)
+            pad_audio_to_duration(audio_file, scene_region)
 
         # DIRECTOR DECISION PASS: assign non-repetitive scene archetypes, mascot pose/layout & camera FX
         decide_scene_direction(
